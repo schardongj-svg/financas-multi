@@ -192,3 +192,5 @@ nav a.on{background:var(--c-bg);box-shadow:var(--s-in)}nav a{min-height:48px;jus
 .login button.ir svg{width:26px;height:26px}
 .login button.nova{justify-self:stretch;font-weight:700}
 nav#tabs:empty{display:none}
+.login .pills{margin:0}
+.login .pills .pill{flex:1}

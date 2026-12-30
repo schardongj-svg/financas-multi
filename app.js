@@ -501,9 +501,12 @@ function editPort(p) {
 }
 async function authGo(fn) {
   const email = $('#lemail').value.trim(), pw = $('#lpw').value; login.email = email;
-  if (!email || !pw) { login.msg = 'Informe e-mail e senha.'; return render(); }
-  if (fn === db.signUp && pw.length < 10) { login.msg = 'Use uma senha com 10 ou mais caracteres.'; return render(); }
-  try { await startSync(await fn(email, pw)); } catch (e) { login.msg = /invalid login/i.test(e.message) ? 'E-mail ou senha incorretos. Ainda não tem conta? Toque em Criar conta nova.' : /already registered/i.test(e.message) ? 'Esse e-mail já tem conta: toque na seta para entrar.' : /weak|leaked|pwned/i.test(e.message) ? 'Senha muito fácil. Escolha outra.' : /rate limit|too many|security purposes/i.test(e.message) ? 'Muitas tentativas. Espere um minuto e tente de novo.' : /invalid.*email|email.*invalid|validate email/i.test(e.message) ? 'E-mail inválido. Confira o endereço.' : e.message; render(); }
+  // só troca o texto do aviso: um render() apagaria as senhas digitadas
+  const diz = m => { login.msg = m; const el = $('.login .msg'); if (el) el.textContent = m; else render(); };
+  if (!email || !pw) return diz('Informe e-mail e senha.');
+  if (fn === db.signUp && pw.length < 10) return diz('Use uma senha com 10 ou mais caracteres.');
+  if (fn === db.signUp && pw !== $('#lpw2').value) return diz('As duas senhas estão diferentes.');
+  try { await startSync(await fn(email, pw)); } catch (e) { diz(/invalid login/i.test(e.message) ? 'E-mail ou senha incorretos. Ainda não tem conta? Toque em Criar conta.' : /already registered/i.test(e.message) ? 'Esse e-mail já tem conta: toque em Já tenho conta.' : /weak|leaked|pwned/i.test(e.message) ? 'Senha muito fácil. Escolha outra.' : /rate limit|too many|security purposes/i.test(e.message) ? 'Muitas tentativas. Espere um minuto e tente de novo.' : /invalid.*email|email.*invalid|validate email/i.test(e.message) ? 'E-mail inválido. Confira o endereço.' : e.message); }
 }
 
 // ---------- caixa de entrada ----------
@@ -728,17 +731,17 @@ const temaBtn = () => `<button type="button" class="temab" data-act="tema" aria-
 const bankBtn = () => (db && !SIMPLE ? `<div class="row"><span class="mut">${obMsg ? esc(obMsg) : S.bankAt ? 'Bancos consultados ' + hhmm(S.bankAt) : ''}</span><button class="sec" data-act="obsync">Atualizar bancos</button></div>` : '');
 const V = {
   login() { const ico = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, cad = ico('<rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>');
+    const nv = login.novo, senha = (id, rot, ac) => `<label class="campo"><span>${rot}</span>${cad}<input id="${id}" type="password" autocomplete="${ac}"></label>`;
     return `<div class="login">${temaBtn()}<div class="anel"><img src="icon-192.png" alt=""></div>
-    <h1>Bem-vindo de volta</h1><p class="sub">Entre para ver as suas finanças</p>
+    <h1>${nv ? 'Criar sua conta' : 'Bem-vindo de volta'}</h1><p class="sub">${nv ? 'É rápido: só e-mail e senha' : 'Entre para ver as suas finanças'}</p>
+    <div class="pills">${[['', 'Já tenho conta'], ['1', 'Criar conta']].map(([v, l]) => `<button type="button" aria-pressed="${!!v === !!nv}" class="pill ${!!v === !!nv ? 'on' : ''}" data-act="modo" data-id="${v}">${l}</button>`).join('')}</div>
     <form onsubmit="event.preventDefault()">
       <label class="campo"><span>E-mail</span>${ico('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>')}<input id="lemail" type="email" autocomplete="username" value="${esc(login.email)}"></label>
-      <label class="campo"><span>Senha</span>${cad}<input id="lpw" type="password" autocomplete="current-password"></label>
-      <label class="mostrar"><input type="checkbox" onchange="lpw.type=this.checked?'text':'password'"> Mostrar a senha</label>
+      ${nv ? senha('lpw', 'Senha (10 ou mais caracteres)', 'new-password') + senha('lpw2', 'Repita a senha', 'new-password') : senha('lpw', 'Senha', 'current-password')}
+      <label class="mostrar"><input type="checkbox" onchange="this.form.querySelectorAll('.campo input:not(#lemail)').forEach(i => i.type = this.checked ? 'text' : 'password')"> Mostrar a senha</label>
       <div class="msg" role="status">${esc(login.msg)}</div>
-      <button class="ir" data-act="signin" aria-label="Entrar" title="Entrar">${ico('<path d="M5 12h14M13 6l6 6-6 6"/>')}</button>
-    </form>
-    <button type="button" class="nova" data-act="signup">Criar conta nova</button>
-    <p class="sub">Primeira vez? Preencha e-mail e uma senha com 10 ou mais caracteres e toque em Criar conta nova. A seta é para quem já tem conta.</p></div>`; },
+      ${nv ? '<button class="nova" data-act="signup">Criar minha conta</button>' : `<button class="ir" data-act="signin" aria-label="Entrar" title="Entrar">${ico('<path d="M5 12h14M13 6l6 6-6 6"/>')}</button>`}
+    </form></div>`; },
   inbox() { const p = Inbox.pending(S);
     return `<div class="row"><button class="sec" data-act="goto" data-id="more" aria-label="Voltar">‹ Mais</button></div><div class="row"><h1>Caixa de entrada</h1><div class="btns" style="margin:0">${p.length ? '<button data-act="organize">Organizar sozinho</button>' : ''}<button class="sec" data-act="csv">Importar CSV</button></div></div>${obMsg ? `<p class="mut" role="status">${esc(obMsg)}</p>` : ''}<input type="file" id="csv" accept=".csv,text/csv,.txt" hidden>
       ${p.map(inboxCard).join('') || '<div class="card empty">Nada para revisar.<div><button class="sec" data-act="csv">Importar extrato (CSV)</button></div></div>'}
@@ -788,6 +791,7 @@ document.addEventListener('click', async e => {
   if (d.act === 'tog') { e.stopPropagation(); const t = S.tx.find(x => x.id === d.id); t.status = t.status === 'pago' ? 'aberto' : 'pago'; delete t.got; save(); return render(); }
   const A = {
     signin: () => authGo(db.signIn), signup: () => authGo(db.signUp),
+    modo: () => { login.email = $('#lemail').value.trim(); login.novo = !!d.id; login.msg = ''; render(); },
     delacc: deleteAccount, logout: logout, lockon: lockEnable, lockoff: lockDisable, unlock,
     iok: () => { Inbox.approve(S, d.id); save(); offerUndo(d.id, 'Aprovado'); render(); },
     iex: () => { Inbox.exclude(S, d.id); save(); offerUndo(d.id, 'Excluído (não volta)'); render(); },
