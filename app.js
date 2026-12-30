@@ -499,7 +499,7 @@ async function authGo(fn) {
   const email = $('#lemail').value.trim(), pw = $('#lpw').value; login.email = email;
   if (!email || !pw) { login.msg = 'Informe e-mail e senha.'; return render(); }
   if (fn === db.signUp && pw.length < 10) { login.msg = 'Use uma senha com 10 ou mais caracteres.'; return render(); }
-  try { await startSync(await fn(email, pw)); } catch (e) { login.msg = /invalid login/i.test(e.message) ? 'E-mail ou senha incorretos.' : e.message; render(); }
+  try { await startSync(await fn(email, pw)); } catch (e) { login.msg = /invalid login/i.test(e.message) ? 'E-mail ou senha incorretos. Ainda não tem conta? Toque em Criar conta nova.' : /already registered/i.test(e.message) ? 'Esse e-mail já tem conta: toque na seta para entrar.' : /weak|leaked|pwned/i.test(e.message) ? 'Senha muito fácil. Escolha outra.' : /rate limit|too many|security purposes/i.test(e.message) ? 'Muitas tentativas. Espere um minuto e tente de novo.' : /invalid.*email|email.*invalid|validate email/i.test(e.message) ? 'E-mail inválido. Confira o endereço.' : e.message; render(); }
 }
 
 // ---------- caixa de entrada ----------
@@ -733,8 +733,8 @@ const V = {
       <div class="msg" role="status">${esc(login.msg)}</div>
       <button class="ir" data-act="signin" aria-label="Entrar" title="Entrar">${ico('<path d="M5 12h14M13 6l6 6-6 6"/>')}</button>
     </form>
-    <button type="button" class="link" data-act="signup">Criar conta</button>
-    <p class="sub">Primeira vez? Preencha e-mail e uma senha com 10 ou mais caracteres e toque em Criar conta.</p></div>`; },
+    <button type="button" class="nova" data-act="signup">Criar conta nova</button>
+    <p class="sub">Primeira vez? Preencha e-mail e uma senha com 10 ou mais caracteres e toque em Criar conta nova. A seta é para quem já tem conta.</p></div>`; },
   inbox() { const p = Inbox.pending(S);
     return `<div class="row"><button class="sec" data-act="goto" data-id="more" aria-label="Voltar">‹ Mais</button></div><div class="row"><h1>Caixa de entrada</h1><div class="btns" style="margin:0">${p.length ? '<button data-act="organize">Organizar sozinho</button>' : ''}<button class="sec" data-act="csv">Importar CSV</button></div></div>${obMsg ? `<p class="mut" role="status">${esc(obMsg)}</p>` : ''}<input type="file" id="csv" accept=".csv,text/csv,.txt" hidden>
       ${p.map(inboxCard).join('') || '<div class="card empty">Nada para revisar.<div><button class="sec" data-act="csv">Importar extrato (CSV)</button></div></div>'}
