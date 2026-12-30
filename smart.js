@@ -21,12 +21,14 @@ const Smart = (() => {
     return { prev: p, hasPrev: prv.length > 0, cats, novos: Object.values(nv).sort((a, b) => b.cents - a.cents), outCur: sum(cur), outPrev: sum(prv), inCur: sum(inM(m)), inPrev: sum(inM(p)) };
   }
 
-  // Limites de gasto por mês (S.cfg.lim em centavos; chave '' = total do mês). pct 1 = no limite.
+  // Limites de gasto por mês (S.cfg.lim em centavos; chave '' = total do mês, 'card:Nome' = cartão). pct 1 = no limite.
   function limits(S, m) {
     const o = outs(S, m), c = by(o);
-    return Object.entries(S.cfg?.lim || {}).map(([cat, lim]) => { const spent = cat ? c[cat] || 0 : sum(o); return { cat, lim, spent, pct: spent / lim }; }).sort((a, b) => b.pct - a.pct);
+    return Object.entries(S.cfg?.lim || {}).flatMap(([cat, lim]) => { const card = cat.startsWith('card:') && cat.slice(5);
+      if (card && !(S.cards || []).some(x => x.name === card)) return [];   // cartão excluído: o limite volta se desfizer
+      const spent = card ? sum(o.filter(t => t.card === card)) : cat ? c[cat] || 0 : sum(o); return [{ cat, ...(card && { name: 'Cartão ' + card }), lim, spent, pct: spent / lim }]; }).sort((a, b) => b.pct - a.pct);
   }
-  const limitText = l => { const n = l.cat || 'Total do mês';
+  const limitText = l => { const n = l.name || l.cat || 'Total do mês';
     return l.spent > l.lim ? `${n}: passou do limite em ${brl(l.spent - l.lim)} (${brl(l.spent)} de ${brl(l.lim)})` : `${n}: ${Math.floor(l.pct * 100)}% do limite (resta ${brl(l.lim - l.spent)})`; };
 
   // Avisos curtos, os mais importantes primeiro (no máx. 6). tone: bad = vermelho, warn = amarelo
