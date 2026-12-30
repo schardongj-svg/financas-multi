@@ -676,7 +676,7 @@ async function verify() {
 async function lockEnable() {
   try {
     if (!window.PublicKeyCredential || !(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())) return alert('Este aparelho não tem digital ou rosto configurado para o navegador.');
-    const c = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Finanças' }, user: { id: rnd(16), name: 'dono', displayName: 'Dono' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    const c = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: 'Contas em Dia' }, user: { id: rnd(16), name: 'dono', displayName: 'Dono' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
     localStorage.setItem(LK, b64.e(new Uint8Array(c.rawId))); render();
   } catch { alert('Não consegui ativar a digital. Tente de novo.'); }
@@ -687,7 +687,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) hidde
 const FP = '<svg viewBox="0 0 512 512" aria-hidden="true"><path d="M107 50C154 25 204 13 256 13s102 12 149 37M38 186C87 117 167 75 256 75s171 43 219 113M76 420c-12-32-19-62-19-96 0-105 89-188 199-188s197 83 197 188c0 35-29 63-66 63s-67-28-67-63-29-63-65-63-66 28-66 63c0 82 62 152 141 175M198 493c-45-45-74-99-74-169 0-69 59-125 132-125s132 56 132 125M254 324c0 66 55 120 124 120 12 0 22-1 33-3"/></svg>';
 function lockView() {
   const L = $('#lock'), on = locked && user && localStorage.getItem(LK) && !booting; L.hidden = !on;
-  if (on) L.innerHTML = `<h1>Finanças</h1><p class="mut">${esc(lockMsg || 'Confirme com a digital ou o rosto.')}</p><button class="fp" data-act="unlock" aria-label="Desbloquear">${FP}</button><button class="sec" data-act="logout">Não consigo — entrar com a senha</button>`;
+  if (on) L.innerHTML = `<h1>Contas em Dia</h1><p class="mut">${esc(lockMsg || 'Confirme com a digital ou o rosto.')}</p><button class="fp" data-act="unlock" aria-label="Desbloquear">${FP}</button><button class="sec" data-act="logout">Não consigo — entrar com a senha</button>`;
 }
 async function logout() { await flush(); if (dirty() && !confirm('Há alterações que não subiram para a nuvem. Sair mesmo assim e perdê-las?')) return;
       await leave(); }

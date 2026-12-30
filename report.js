@@ -23,7 +23,7 @@ const Report = (() => {
       text(x, s, size = 9, o = {}) { const w = tw(s, size, o.bold), xx = o.align === 'right' ? x - w : o.align === 'center' ? x - w / 2 : x;
         ops.push(`BT /${o.bold ? 'F2' : 'F1'} ${size} Tf ${c3(o.color || INK)} rg ${xx.toFixed(2)} ${Y(y + size)} Td (${esc(s)}) Tj ET`); },
       rect(x, w, h, col, yy = y) { ops.push(`${c3(col)} rg ${x.toFixed(2)} ${Y(yy + h)} ${w.toFixed(2)} ${h.toFixed(2)} re f`); },
-      footers() { pages.forEach((p, i) => { p.push(`BT /F1 8 Tf ${c3(MUT)} rg ${M} ${Y(H - 26)} Td (${esc('Finanças · relatório mensal')}) Tj ET`);
+      footers() { pages.forEach((p, i) => { p.push(`BT /F1 8 Tf ${c3(MUT)} rg ${M} ${Y(H - 26)} Td (${esc('Contas em Dia · relatório mensal')}) Tj ET`);
         const t = `pág. ${i + 1} de ${pages.length}`; p.push(`BT /F1 8 Tf ${c3(MUT)} rg ${(W - M - tw(t, 8)).toFixed(2)} ${Y(H - 26)} Td (${esc(t)}) Tj ET`); }); },
     };
   }
