@@ -16,7 +16,7 @@ const dirty = v => v === undefined ? localStorage.getItem(KEY + '.dirty') : v ? 
 function queuePush() { if (!db || !user) return; dirty(true); syncMsg = 'a sincronizar…'; clearTimeout(pushT); pushT = setTimeout(flush, 800); }
 const flush = () => (chain = chain.then(async () => {
   clearTimeout(pushT);
-  try { await db.push(S); dirty(false); syncMsg = 'sincronizado'; } catch (e) { syncMsg = e.message.startsWith('Proteção') ? e.message : 'sem conexão ou erro: tentando de novo'; pushT = setTimeout(flush, 30000); }
+  try { await db.push(S); dirty(false); syncMsg = 'sincronizado'; } catch (e) { syncMsg = /fetch|network|load failed/i.test(e.message) ? 'sem conexão: tentando de novo' : 'não sincronizou: ' + e.message; pushT = setTimeout(flush, 30000); }
   if (tab === 'more') render();
 }));
 function exportBackup() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = `financas-${today}.json`; a.click(); }
@@ -36,6 +36,10 @@ async function bankSync(manual) {
 }
 async function startSync(session) {
   user = session.user; booting = true; render();
+  // versão com várias pessoas: o que está neste aparelho pode ser de quem usou antes, e não pode ir para esta conta
+  const dono = localStorage.getItem(KEY + '.uid');
+  if (SIMPLE && (dono ? dono !== user.id : !localStorage.getItem(KEY + '.mig.' + user.id))) { S = DB.toUuids({ ...DB.empty(), price: null }); localStorage.removeItem(KEY); localStorage.removeItem(LK); locked = false; dirty(false); }
+  localStorage.setItem(KEY + '.uid', user.id);
   try {
     const mig = KEY + '.mig.' + user.id, hasLocal = S.tx.length || S.portfolios.length || S.fixed.length;
     if (!localStorage.getItem(mig)) {                       // primeiro acesso deste aparelho
@@ -78,7 +82,7 @@ function fieldHtml(f) {
   if (f.options && f.seg) return `${lab}<input type="hidden" name="${f.k}" value="${esc(f.value ?? '')}"><div class="seg" data-for="${f.k}">${f.options.map(o => `<button type="button" data-seg="${esc(o[0])}" class="sec ${o[0] == f.value ? 'on' : ''}">${o[1]}</button>`).join('')}</div>`;
   if (f.options) return `${lab}<select name="${f.k}">${f.options.map(o => `<option value="${o[0]}" ${o[0] == f.value ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`;
   if (f.type === 'checkbox') return `${lab}<input type="checkbox" name="${f.k}" ${f.value ? 'checked' : ''}>`;
-  return `${lab}<input name="${f.k}" class="${f.big ? 'bigin' : ''}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" ${f.ph ? `placeholder="${f.ph}"` : ''} ${f.max ? `maxlength="${f.max}"` : ''} ${f.list ? `list="dl-${f.k}"` : ''} ${f.focus ? 'autofocus' : ''} ${f.type === 'date' || f.type === 'number' ? '' : 'inputmode="' + (f.mode || 'text') + '"'}>`
+  return `${lab}<input name="${f.k}" class="${f.big ? 'bigin' : ''}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" ${f.ph ? `placeholder="${f.ph}"` : ''} ${f.max ? `maxlength="${f.max}"` : ''} ${f.list ? `list="dl-${f.k}"` : ''} ${f.focus ? 'autofocus' : ''} ${f.k === 'date' ? 'required' : ''} ${f.type === 'date' || f.type === 'number' ? '' : 'inputmode="' + (f.mode || 'text') + '"'}>`
     + (f.list ? `<datalist id="dl-${f.k}">${f.list.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : '')
     + (f.chips ? `<div class="chips" data-for="${f.k}">${f.chips.map(c => `<button type="button" data-chip="${esc(c)}" class="sec ${c === f.value ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>` : '');
 }
@@ -90,7 +94,7 @@ function form(title, fields, onSave, extra = [], ok = 'Salvar') {
   m.hidden = false;
   const fm = m.querySelector('form');
   const vals = () => Object.fromEntries(fields.filter(f => f.k).map(f => [f.k, f.type === 'checkbox' || f.tg ? fm[f.k].checked : fm[f.k].value]));
-  fm.onsubmit = e => { e.preventDefault(); if (onSave(vals()) !== false) close(); };
+  fm.onsubmit = e => { e.preventDefault(); if (fields.some(f => f.mode === 'decimal' && /^\s*(R\$)?\s*-/.test(fm[f.k]?.value))) return alert('Use só valores positivos.'); if (onSave(vals()) !== false) close(); };
   fm.onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.seg != null) { const g = b.parentElement; fm[g.dataset.for].value = d.seg; g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }
     else if (d.chip != null) { const g = b.parentElement, i = fm[g.dataset.for]; i.value = i.value === d.chip ? '' : d.chip; g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.chip === i.value)); }
@@ -827,7 +831,7 @@ document.addEventListener('submit', e => { if (e.target.matches('form[data-ia]')
 document.addEventListener('change', e => {
   if (e.target.dataset.act === 'mon') { mon = e.target.value; render(); }
   if (e.target.id === 'csv') { const f = e.target.files[0]; if (f) importCsv(f); }
-  if (e.target.id === 'file') { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const j = JSON.parse(t); if (!Array.isArray(j.tx)) throw 0; S = DB.toUuids({ ...DB.empty(), price: null, ...j }); save(); render(); } catch { alert('Arquivo inválido.'); } }); }
+  if (e.target.id === 'file') { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const j = JSON.parse(t); if (!Array.isArray(j.tx)) throw 0; S = DB.toUuids({ ...DB.empty(), price: null, ...j }, S); db?.allowWipe(); save(); render(); } catch { alert('Arquivo inválido.'); } }); }
 });
 if (typeof CONFIG !== 'undefined' && CONFIG.url) { sbc = supabase.createClient(CONFIG.url, CONFIG.anonKey); db = DB.create(sbc, { guard: !!CONFIG.simple }); booting = true; }
 setTema(localStorage.getItem(TEMA) || '');

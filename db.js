@@ -8,8 +8,11 @@ const DB = (() => {
   const empty = () => ({ tx: [], fixed: [], installments: [], portfolios: [], inbox: [], cards: [], exclusions: [] });
 
   // ids curtos da fase 1 viram uuid, com as referências reescritas. Idempotente.
-  function toUuids(S) {
-    const m = new Map(), id = x => (UUID.test(x) ? x : m.get(x) || (m.set(x, uuid()), m.get(x)));
+  // `atual` (restaurar backup): id que este aparelho não tem vira novo, porque pode ser de outra conta; cartão de mesmo nome reaproveita o daqui.
+  function toUuids(S, atual) {
+    const tem = atual && new Set([atual.tx, atual.fixed, atual.installments, atual.cards || [], atual.inbox || [], atual.portfolios, atual.portfolios.flatMap(p => p.ops)].flat().map(x => x.id));
+    const m = new Map(), id = x => (m.has(x) || m.set(x, (tem ? tem.has(x) : UUID.test(x)) ? x : uuid()), m.get(x));
+    if (atual) for (const c of S.cards || []) { const d = (atual.cards || []).find(a => a.name.toLowerCase() === c.name.toLowerCase()); if (d) m.set(c.id, d.id); }
     const o = JSON.parse(JSON.stringify(S));
     o.fixed.forEach(f => f.id = id(f.id)); (o.cards || []).forEach(c => c.id = id(c.id)); o.installments.forEach(g => g.id = id(g.id));
     o.tx.forEach(t => { t.id = id(t.id); if (t.fixedId) t.fixedId = id(t.fixedId); if (t.group) t.group = id(t.group); });
